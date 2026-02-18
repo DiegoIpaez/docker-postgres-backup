@@ -1,24 +1,26 @@
 #!/bin/bash
 
-# Load .env
-set -a
-source .env
-set +a
+source ./logger.sh
+source ./env.sh
 
-if [ -z "$DOCKER_CONTAINER" ] || [ -z "$DB_NAME" ] || [ -z "$DB_USER" ] || [ -z "$DB_PASSWORD" ]; then
-  echo "Missing environment variables. Please check your .env file."
-  exit 1
-fi
-
-mkdir -p "$BACKUP_DIR"
-
+main() {
 DATE=$(date +"%Y-%m-%d_%H-%M-%S")
 FILE="$BACKUP_DIR/backup_$DATE.sql"
 
-echo "Starting backup of database '$DB_NAME' from container '$DOCKER_CONTAINER'..."
-echo "File: $FILE"
+log_info "Starting backup of database '$DB_NAME' from container '$DOCKER_CONTAINER'..."
+log_info "File: $FILE"
 
-docker exec -e PGPASSWORD=$DB_PASSWORD $DOCKER_CONTAINER \
-  pg_dump -U $DB_USER -d $DB_NAME > "$FILE"
+mkdir -p "$BACKUP_DIR"
 
-echo "Backup finished."
+docker exec -e PGPASSWORD="$DB_PASSWORD" "$DOCKER_CONTAINER" \
+  pg_dump -U "$DB_USER" -d "$DB_NAME" > "$FILE"
+
+if [ $? -eq 0 ]; then
+  log_success "Backup finished successfully."
+else
+  log_error "Backup failed."
+  exit 1
+fi
+}
+
+main "$@"
